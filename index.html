@@ -1,0 +1,1279 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>The Final Countdown</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #000;
+            color: #fff;
+            font-family: Arial, Helvetica, sans-serif;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* NORMAL COUNTDOWN */
+
+        #countdown {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.025em;
+
+            font-size: clamp(2.5rem, 11vw, 11rem);
+            font-weight: 500;
+            letter-spacing: -0.055em;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+
+            transform: scaleY(1.045);
+        }
+
+        .number {
+            display: inline-block;
+            text-align: center;
+        }
+
+        .separator {
+            color: #fff;
+            display: inline-block;
+            margin: 0 0.025em;
+            font-weight: 400;
+        }
+
+        /* FINAL COUNTDOWN */
+
+        #final-countdown {
+            display: none;
+
+            font-size: clamp(6rem, 22vw, 22rem);
+            font-weight: 600;
+            letter-spacing: -0.06em;
+            font-variant-numeric: tabular-nums;
+
+            transform: scaleY(1.045);
+        }
+
+        .final-number {
+            animation: finalPulse 0.8s ease-in-out;
+        }
+
+        @keyframes finalPulse {
+            0% {
+                transform: scale(1) scaleY(1.045);
+                opacity: 1;
+            }
+
+            50% {
+                transform: scale(1.14) scaleY(1.045);
+                opacity: 0.75;
+            }
+
+            100% {
+                transform: scale(1) scaleY(1.045);
+                opacity: 1;
+            }
+        }
+
+        /* YEAR */
+
+        #year {
+            display: none;
+
+            font-size: clamp(5rem, 19vw, 19rem);
+            font-weight: 600;
+            letter-spacing: -0.06em;
+
+            transform: scaleY(1.045);
+            animation: yearReveal 1.5s ease-out forwards;
+        }
+
+        @keyframes yearReveal {
+            0% {
+                opacity: 0;
+                transform: scale(0.75) scaleY(1.045);
+                filter: blur(15px);
+            }
+
+            100% {
+                opacity: 1;
+                transform: scale(1) scaleY(1.045);
+                filter: blur(0);
+            }
+        }
+
+        /* START SCREEN */
+
+        #start-screen {
+            position: fixed;
+            inset: 0;
+            background: #000;
+            z-index: 10;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            gap: 20px;
+
+            transition: opacity 0.8s ease;
+        }
+
+        #start-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .start-button {
+            background: transparent;
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.5);
+
+            padding: 16px 35px;
+
+            font-size: 0.85rem;
+            letter-spacing: 0.2em;
+            font-weight: 500;
+
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .start-button:hover {
+            background: #fff;
+            color: #000;
+            border-color: #fff;
+        }
+
+        .start-button:disabled {
+            opacity: 0.4;
+            cursor: wait;
+        }
+
+        @media (max-width: 600px) {
+            #countdown {
+                font-size: 11vw;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- START SCREEN -->
+
+    <div id="start-screen">
+
+        <button class="start-button" id="test-11min">
+            11-MINUTEN-TEST
+        </button>
+
+        <button class="start-button" id="test-11sec">
+            11-SEKUNDEN-TEST
+        </button>
+
+        <button class="start-button" id="real-start" style="display:none;">
+            COUNTDOWN STARTEN
+        </button>
+
+    </div>
+
+
+    <!-- NORMAL COUNTDOWN -->
+
+    <div id="countdown">
+
+        <span class="number" id="days">00</span>
+        <span class="separator">:</span>
+
+        <span class="number" id="hours">00</span>
+        <span class="separator">:</span>
+
+        <span class="number" id="minutes">00</span>
+        <span class="separator">:</span>
+
+        <span class="number" id="seconds">00</span>
+
+    </div>
+
+
+    <!-- FINAL COUNTDOWN -->
+
+    <div id="final-countdown">10</div>
+
+
+    <!-- YEAR DISPLAY -->
+
+    <div id="year">2027</div>
+
+
+    <!-- AUDIO FILES -->
+
+    <audio id="music" preload="auto">
+        <source src="the-final-countdown.mp3" type="audio/mpeg">
+    </audio>
+
+    <audio id="tick-audio" preload="auto">
+        <source src="countdown-ticks.mp3" type="audio/mpeg">
+    </audio>
+
+
+    <script>
+
+        /* =========================================
+           CONFIGURATION
+        ========================================= */
+
+        const CONFIG = {
+
+            TESTMODE: true,
+
+            TEST_DURATION_SECONDS: 660,
+
+            TEST_YEAR: 2027,
+
+            MUSIC_START_SECONDS_BEFORE: 613,
+
+            MUSIC_DURATION_SECONDS: 310,
+
+            FINAL_COUNTDOWN_SECONDS: 10,
+
+            YEAR_DISPLAY_SECONDS: 60,
+
+            REVERB_SECONDS: 1.5,
+
+            REVERB_DECAY: 2.5,
+
+            REVERB_MIX: 0.30
+
+        };
+
+
+        /* =========================================
+           ELEMENTS
+        ========================================= */
+
+        const startScreen =
+            document.getElementById("start-screen");
+
+        const test11min =
+            document.getElementById("test-11min");
+
+        const test11sec =
+            document.getElementById("test-11sec");
+
+        const realStart =
+            document.getElementById("real-start");
+
+        const countdown =
+            document.getElementById("countdown");
+
+        const finalCountdown =
+            document.getElementById("final-countdown");
+
+        const yearDisplay =
+            document.getElementById("year");
+
+        const daysElement =
+            document.getElementById("days");
+
+        const hoursElement =
+            document.getElementById("hours");
+
+        const minutesElement =
+            document.getElementById("minutes");
+
+        const secondsElement =
+            document.getElementById("seconds");
+
+        const music =
+            document.getElementById("music");
+
+        const tickAudio =
+            document.getElementById("tick-audio");
+
+
+        /* =========================================
+           STATE
+        ========================================= */
+
+        let targetYear = null;
+        let targetTimestamp = null;
+
+        let testModeActive = false;
+        let testFinished = false;
+
+        let musicEnabled = true;
+        let musicStartedForYear = null;
+
+        let tickStartedForCountdown = false;
+
+        let previousFinalNumber = null;
+
+        let yearDisplayUntil = null;
+
+        let updateInterval = null;
+
+        let audioContext = null;
+        let tickSource = null;
+
+        let reverbNode = null;
+        let dryGain = null;
+        let wetGain = null;
+
+        let audioInitialized = false;
+        let tickUsesWebAudio = false;
+
+
+        /* =========================================
+           INITIAL UI
+        ========================================= */
+
+        if (CONFIG.TESTMODE) {
+
+            test11min.style.display = "block";
+            test11sec.style.display = "block";
+            realStart.style.display = "none";
+
+        } else {
+
+            test11min.style.display = "none";
+            test11sec.style.display = "none";
+            realStart.style.display = "block";
+
+        }
+
+
+        /* =========================================
+           CREATE REVERB
+        ========================================= */
+
+        function createReverb(context) {
+
+            const sampleRate = context.sampleRate;
+
+            const length =
+                Math.floor(
+                    sampleRate * CONFIG.REVERB_SECONDS
+                );
+
+            const impulse =
+                context.createBuffer(
+                    2,
+                    length,
+                    sampleRate
+                );
+
+            for (let channel = 0; channel < 2; channel++) {
+
+                const channelData =
+                    impulse.getChannelData(channel);
+
+                for (let i = 0; i < length; i++) {
+
+                    const decay =
+                        Math.pow(
+                            1 - i / length,
+                            CONFIG.REVERB_DECAY
+                        );
+
+                    channelData[i] =
+                        (Math.random() * 2 - 1) * decay;
+
+                }
+
+            }
+
+            const convolver =
+                context.createConvolver();
+
+            convolver.buffer = impulse;
+
+            return convolver;
+
+        }
+
+
+        /* =========================================
+           INITIALIZE AUDIO
+        ========================================= */
+
+        function initializeAudio() {
+
+            if (audioInitialized) {
+                return true;
+            }
+
+            const AudioContextClass =
+                window.AudioContext ||
+                window.webkitAudioContext;
+
+            if (!AudioContextClass) {
+
+                console.warn(
+                    "Web Audio API nicht verfügbar. " +
+                    "Tick wird direkt abgespielt."
+                );
+
+                return false;
+
+            }
+
+            try {
+
+                audioContext = new AudioContextClass();
+
+                /*
+                 * MediaElementSource darf pro
+                 * Audioelement nur einmal erstellt werden.
+                 */
+
+                tickSource =
+                    audioContext.createMediaElementSource(
+                        tickAudio
+                    );
+
+                tickUsesWebAudio = true;
+
+                try {
+
+                    reverbNode =
+                        createReverb(audioContext);
+
+                    dryGain =
+                        audioContext.createGain();
+
+                    wetGain =
+                        audioContext.createGain();
+
+                    dryGain.gain.value =
+                        1 - CONFIG.REVERB_MIX;
+
+                    wetGain.gain.value =
+                        CONFIG.REVERB_MIX;
+
+
+                    /*
+                     * Direktsignal
+                     */
+
+                    tickSource.connect(dryGain);
+
+                    dryGain.connect(
+                        audioContext.destination
+                    );
+
+
+                    /*
+                     * Reverb-Signal
+                     */
+
+                    tickSource.connect(reverbNode);
+
+                    reverbNode.connect(wetGain);
+
+                    wetGain.connect(
+                        audioContext.destination
+                    );
+
+                    console.log(
+                        "Tick-Audio mit Reverb initialisiert."
+                    );
+
+                } catch (reverbError) {
+
+                    /*
+                     * Falls Reverb fehlschlägt,
+                     * wird das Signal direkt ausgegeben.
+                     */
+
+                    console.warn(
+                        "Reverb fehlgeschlagen. " +
+                        "Direkte Audioausgabe wird verwendet:",
+                        reverbError
+                    );
+
+                    try {
+                        tickSource.disconnect();
+                    } catch (error) {}
+
+                    tickSource.connect(
+                        audioContext.destination
+                    );
+
+                }
+
+                audioInitialized = true;
+
+                return true;
+
+            } catch (error) {
+
+                console.error(
+                    "Audio-Initialisierung fehlgeschlagen:",
+                    error
+                );
+
+                /*
+                 * Falls die MediaElementSource bereits
+                 * erstellt wurde, muss sie direkt mit
+                 * dem Ausgang verbunden werden.
+                 */
+
+                if (tickSource) {
+
+                    try {
+
+                        tickSource.disconnect();
+
+                        tickSource.connect(
+                            audioContext.destination
+                        );
+
+                        tickUsesWebAudio = true;
+                        audioInitialized = true;
+
+                        return true;
+
+                    } catch (fallbackError) {
+
+                        console.error(
+                            "Direkte Audioverbindung fehlgeschlagen:",
+                            fallbackError
+                        );
+
+                    }
+
+                }
+
+                return false;
+
+            }
+
+        }
+
+
+        /* =========================================
+           AUDIO UNLOCK
+        ========================================= */
+
+        async function unlockAudio() {
+
+            initializeAudio();
+
+            /*
+             * AudioContext innerhalb des
+             * Button-Klicks aktivieren.
+             */
+
+            if (audioContext) {
+
+                try {
+
+                    await audioContext.resume();
+
+                } catch (error) {
+
+                    console.warn(
+                        "AudioContext konnte nicht aktiviert werden:",
+                        error
+                    );
+
+                }
+
+            }
+
+
+            /*
+             * Musik vorbereiten.
+             */
+
+            try {
+
+                music.muted = true;
+
+                const musicPromise = music.play();
+
+                if (musicPromise) {
+                    await musicPromise;
+                }
+
+                music.pause();
+                music.currentTime = 0;
+                music.muted = false;
+
+            } catch (error) {
+
+                music.muted = false;
+
+                console.warn(
+                    "Musik konnte nicht vorbereitet werden:",
+                    error
+                );
+
+            }
+
+
+            /*
+             * Tick-Datei vorbereiten.
+             */
+
+            try {
+
+                tickAudio.muted = true;
+
+                const tickPromise = tickAudio.play();
+
+                if (tickPromise) {
+                    await tickPromise;
+                }
+
+                tickAudio.pause();
+                tickAudio.currentTime = 0;
+                tickAudio.muted = false;
+
+            } catch (error) {
+
+                tickAudio.muted = false;
+
+                console.warn(
+                    "Tick-Audio konnte nicht vorbereitet werden:",
+                    error
+                );
+
+            }
+
+
+            /*
+             * AudioContext erneut aktivieren.
+             */
+
+            if (audioContext) {
+
+                try {
+                    await audioContext.resume();
+                } catch (error) {
+                    console.warn(error);
+                }
+
+            }
+
+        }
+
+
+        /* =========================================
+           START SCREEN
+        ========================================= */
+
+        async function prepareStart() {
+
+            const buttons = [
+                test11min,
+                test11sec,
+                realStart
+            ];
+
+            buttons.forEach(button => {
+                button.disabled = true;
+            });
+
+            await unlockAudio();
+
+            startScreen.classList.add("hidden");
+
+            setTimeout(() => {
+
+                startScreen.style.display = "none";
+
+            }, 850);
+
+        }
+
+
+        /* =========================================
+           START TEST
+        ========================================= */
+
+        async function startTest(durationSeconds, useMusic) {
+
+            if (targetTimestamp !== null) {
+                return;
+            }
+
+            await prepareStart();
+
+            testModeActive = true;
+            testFinished = false;
+
+            musicEnabled = useMusic;
+
+            musicStartedForYear = null;
+
+            tickStartedForCountdown = false;
+
+            previousFinalNumber = null;
+
+            targetYear = CONFIG.TEST_YEAR;
+
+            targetTimestamp =
+                Date.now() + durationSeconds * 1000;
+
+            music.pause();
+            music.currentTime = 0;
+
+            tickAudio.pause();
+            tickAudio.currentTime = 0;
+
+            startUpdater();
+
+        }
+
+
+        /* =========================================
+           START REAL COUNTDOWN
+        ========================================= */
+
+        async function startRealCountdown() {
+
+            if (targetTimestamp !== null) {
+                return;
+            }
+
+            await prepareStart();
+
+            testModeActive = false;
+            testFinished = false;
+
+            musicEnabled = true;
+
+            const now = new Date();
+
+            const currentYear = now.getFullYear();
+
+            const currentNewYear = new Date(
+                currentYear,
+                0,
+                1,
+                0,
+                0,
+                0
+            ).getTime();
+
+            const currentYearDisplayEnd =
+                currentNewYear +
+                CONFIG.YEAR_DISPLAY_SECONDS * 1000;
+
+
+            /*
+             * Website innerhalb der ersten Minute
+             * nach Mitternacht geöffnet.
+             */
+
+            if (
+                now.getTime() >= currentNewYear &&
+                now.getTime() < currentYearDisplayEnd
+            ) {
+
+                targetYear = currentYear;
+
+                targetTimestamp = currentNewYear;
+
+                yearDisplayUntil = currentYearDisplayEnd;
+
+                showYear(targetYear);
+
+            } else {
+
+                targetYear = currentYear + 1;
+
+                targetTimestamp = new Date(
+                    targetYear,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0
+                ).getTime();
+
+            }
+
+            startUpdater();
+
+        }
+
+
+        /* =========================================
+           BUTTON EVENTS
+        ========================================= */
+
+        test11min.addEventListener("click", () => {
+
+            startTest(
+                CONFIG.TEST_DURATION_SECONDS,
+                true
+            );
+
+        });
+
+
+        test11sec.addEventListener("click", () => {
+
+            startTest(
+                11,
+                false
+            );
+
+        });
+
+
+        realStart.addEventListener("click", () => {
+
+            startRealCountdown();
+
+        });
+
+
+        /* =========================================
+           UPDATE LOOP
+        ========================================= */
+
+        function startUpdater() {
+
+            updateCountdown();
+
+            updateInterval = setInterval(
+                updateCountdown,
+                50
+            );
+
+        }
+
+
+        /* =========================================
+           MUSIC CONTROL
+        ========================================= */
+
+        function checkMusic(remainingMilliseconds) {
+
+            if (!musicEnabled) {
+                return;
+            }
+
+            if (musicStartedForYear === targetYear) {
+                return;
+            }
+
+            const musicStartMilliseconds =
+                CONFIG.MUSIC_START_SECONDS_BEFORE * 1000;
+
+            if (
+                remainingMilliseconds <= musicStartMilliseconds &&
+                remainingMilliseconds > 0
+            ) {
+
+                const elapsedSeconds =
+                    (
+                        musicStartMilliseconds -
+                        remainingMilliseconds
+                    ) / 1000;
+
+
+                /*
+                 * Musik nicht starten, wenn sie
+                 * bereits vollständig vorbei wäre.
+                 */
+
+                if (
+                    elapsedSeconds >=
+                    CONFIG.MUSIC_DURATION_SECONDS
+                ) {
+
+                    musicStartedForYear = targetYear;
+
+                    return;
+
+                }
+
+                musicStartedForYear = targetYear;
+
+                music.currentTime = Math.max(
+                    0,
+                    elapsedSeconds
+                );
+
+                music.muted = false;
+
+                music.play().catch(error => {
+
+                    console.error(
+                        "Musikwiedergabe fehlgeschlagen:",
+                        error
+                    );
+
+                });
+
+            }
+
+        }
+
+
+        /* =========================================
+           TICK SOUND
+        ========================================= */
+
+        async function startTickSound() {
+
+            if (tickStartedForCountdown) {
+                return;
+            }
+
+            tickStartedForCountdown = true;
+
+            /*
+             * Vorherige Wiedergabe stoppen.
+             */
+
+            tickAudio.pause();
+
+            try {
+                tickAudio.currentTime = 0;
+            } catch (error) {
+                console.warn(error);
+            }
+
+            tickAudio.muted = false;
+            tickAudio.volume = 1;
+
+
+            /*
+             * AudioContext aktivieren.
+             */
+
+            if (audioContext) {
+
+                try {
+
+                    await audioContext.resume();
+
+                } catch (error) {
+
+                    console.warn(
+                        "AudioContext konnte nicht fortgesetzt werden:",
+                        error
+                    );
+
+                }
+
+            }
+
+
+            /*
+             * Tick-Datei abspielen.
+             */
+
+            try {
+
+                await tickAudio.play();
+
+                console.log(
+                    "Tick-Sound wurde gestartet."
+                );
+
+            } catch (error) {
+
+                console.error(
+                    "Tick-Sound konnte nicht abgespielt werden:",
+                    error
+                );
+
+                /*
+                 * Fehler nicht verschlucken.
+                 * Er wird in der Konsole angezeigt.
+                 */
+
+            }
+
+        }
+
+
+        /* =========================================
+           COUNTDOWN UPDATE
+        ========================================= */
+
+        function updateCountdown() {
+
+            if (targetTimestamp === null) {
+                return;
+            }
+
+            const now = Date.now();
+
+
+            /*
+             * YEAR DISPLAY
+             */
+
+            if (yearDisplayUntil !== null) {
+
+                if (now < yearDisplayUntil) {
+                    return;
+                }
+
+                if (testModeActive) {
+                    return;
+                }
+
+                yearDisplayUntil = null;
+
+                targetYear++;
+
+                targetTimestamp = new Date(
+                    targetYear,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0
+                ).getTime();
+
+                musicStartedForYear = null;
+
+                tickStartedForCountdown = false;
+
+                previousFinalNumber = null;
+
+            }
+
+
+            const difference =
+                targetTimestamp - now;
+
+
+            /*
+             * YEAR REACHED
+             */
+
+            if (difference <= 0) {
+
+                finishCountdown();
+
+                return;
+
+            }
+
+
+            /*
+             * MUSIC
+             */
+
+            checkMusic(difference);
+
+
+            /*
+             * TIME CALCULATION
+             */
+
+            const remainingSeconds = Math.ceil(
+                difference / 1000
+            );
+
+
+            /*
+             * FINAL COUNTDOWN
+             */
+
+            if (
+                remainingSeconds <=
+                CONFIG.FINAL_COUNTDOWN_SECONDS
+            ) {
+
+                showFinalCountdown(remainingSeconds);
+
+                return;
+
+            }
+
+
+            /*
+             * NORMAL COUNTDOWN
+             */
+
+            showNormalCountdown(remainingSeconds);
+
+        }
+
+
+        /* =========================================
+           NORMAL COUNTDOWN DISPLAY
+        ========================================= */
+
+        function showNormalCountdown(totalSeconds) {
+
+            finalCountdown.style.display = "none";
+
+            yearDisplay.style.display = "none";
+
+            countdown.style.display = "flex";
+
+            const days = Math.floor(
+                totalSeconds / 86400
+            );
+
+            const hours = Math.floor(
+                (totalSeconds % 86400) / 3600
+            );
+
+            const minutes = Math.floor(
+                (totalSeconds % 3600) / 60
+            );
+
+            const seconds = totalSeconds % 60;
+
+
+            daysElement.style.display = "inline-block";
+            hoursElement.style.display = "inline-block";
+            minutesElement.style.display = "inline-block";
+
+            countdown.querySelectorAll(".separator")
+                .forEach(separator => {
+                    separator.style.display = "inline-block";
+                });
+
+
+            daysElement.textContent =
+                days >= 100
+                    ? String(days).padStart(3, "0")
+                    : String(days).padStart(2, "0");
+
+            hoursElement.textContent =
+                String(hours).padStart(2, "0");
+
+            minutesElement.textContent =
+                String(minutes).padStart(2, "0");
+
+            secondsElement.textContent =
+                String(seconds).padStart(2, "0");
+
+        }
+
+
+        /* =========================================
+           FINAL COUNTDOWN DISPLAY
+        ========================================= */
+
+        function showFinalCountdown(number) {
+
+            countdown.style.display = "none";
+
+            yearDisplay.style.display = "none";
+
+            finalCountdown.style.display = "block";
+
+
+            /*
+             * Tick-Datei enthält bereits alle zehn
+             * Ticks. Sie wird nur einmal gestartet.
+             */
+
+            if (!tickStartedForCountdown) {
+                startTickSound();
+            }
+
+
+            /*
+             * Animation nur bei einer neuen Zahl.
+             */
+
+            if (previousFinalNumber !== number) {
+
+                finalCountdown.classList.remove(
+                    "final-number"
+                );
+
+                void finalCountdown.offsetWidth;
+
+                finalCountdown.textContent = number;
+
+                finalCountdown.classList.add(
+                    "final-number"
+                );
+
+                previousFinalNumber = number;
+
+            }
+
+        }
+
+
+        /* =========================================
+           YEAR DISPLAY
+        ========================================= */
+
+        function showYear(year) {
+
+            countdown.style.display = "none";
+
+            finalCountdown.style.display = "none";
+
+            yearDisplay.style.display = "block";
+
+            yearDisplay.textContent = year;
+
+        }
+
+
+        /* =========================================
+           FINISH
+        ========================================= */
+
+        function finishCountdown() {
+
+            if (testFinished) {
+                return;
+            }
+
+            if (testModeActive) {
+
+                testFinished = true;
+
+                showYear(targetYear);
+
+                yearDisplayUntil = null;
+
+                clearInterval(updateInterval);
+
+                return;
+
+            }
+
+            /*
+             * Echter Jahreswechsel
+             */
+
+            showYear(targetYear);
+
+            yearDisplayUntil =
+                targetTimestamp +
+                CONFIG.YEAR_DISPLAY_SECONDS * 1000;
+
+        }
+
+    </script>
+
+</body>
+</html>
